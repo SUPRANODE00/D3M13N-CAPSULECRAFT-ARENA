@@ -39,6 +39,14 @@
   <div id="stats">Beat 0 · Bar 0 · 140 BPM · CRIMSON RITE · external_actions_enabled=false</div>
 </div>
 <div id="attr">by ERIK IVAN RIVERA AKA "S𖤐S"<br>DBA "D3M13N 𖤐 CAPSULECRAFT"<br>Drag orbit · Scroll zoom · Space pyro · L launch · C collapse</div>
+<div id="realm" style="position:fixed;right:12px;top:12px;z-index:21;width:min(320px,88vw);border:1px solid rgba(53,232,255,.55);border-radius:10px;background:rgba(2,10,16,.78);padding:12px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:none;letter-spacing:.02em">
+  <div style="color:#ff2a3c;font-weight:700;letter-spacing:.12em">TRINITY-REBELLION ⚔ OZONE OPPOSING</div>
+  <div id="realm-score" style="margin-top:6px;color:#e8e8f0">Rebellion 0 · Ozone 0 · Insight 0</div>
+  <div id="realm-nodes" style="margin-top:4px;color:#bffcff;font-size:11px">Nodes: Origin — · Zenith Ring — · Netherealm —</div>
+  <div id="realm-server" style="margin-top:6px;color:#8f7fb8;font-size:11px">Universe Bubble Code Server: local bubble · tick 10Hz · entities —</div>
+  <div id="realm-insight" style="margin-top:6px;color:#ffd24a;font-size:11px;min-height:28px">Knowledge-gathering: walk into insight orbs. Capture nodes by standing in their ring.</div>
+  <div id="realm-rank" style="margin-top:4px;color:#b9a8d9;font-size:11px">Recognition: Initiate · Management: quadrant sovereign — Erik</div>
+</div>
 <div id="joy" style="position:fixed;left:18px;bottom:118px;width:104px;height:104px;border:1px solid rgba(53,232,255,.6);border-radius:50%;z-index:21;background:rgba(2,10,16,.35);touch-action:none"><div id="joy-knob" style="position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(224,32,47,.75);box-shadow:0 0 16px #e0202f"></div></div>
 <div id="dock">
   <div id="now">𖤐 Suicide Silence — NVRFXLD</div>
@@ -56,6 +64,7 @@
   <button id="btn-zbeam">Toggle Z-Axis Beam</button>
   <button id="btn-ringpulse" class="active">Ring Pulse: ON</button>
   <button id="btn-cam">Reset Camera</button>
+  <button id="btn-realm" class="active">Competitive Realm: ON</button>
   <button id="btn-negative" class="active">Negative Union: ON</button>
   <button id="btn-host">𖤐 Host Quadrant Live</button>
   <input id="room-code" placeholder="ROOM CODE" maxlength="8" style="width:96px;background:rgba(2,10,16,.9);border:1px solid #35e8ff;color:#bffcff;padding:9px;border-radius:3px;font:inherit;text-transform:uppercase">
@@ -945,6 +954,9 @@ function startPeer(id,onOpen){
     else setLive("Live error: "+err.type);
   });
 }
+document.getElementById("btn-realm").onclick=e=>{REALM.on=!REALM.on;
+  e.target.classList.toggle("active",REALM.on);
+  e.target.textContent="Competitive Realm: "+(REALM.on?"ON":"OFF");};
 document.getElementById("btn-negative").onclick=e=>{negativeOn=!negativeOn;
   e.target.classList.toggle("active",negativeOn);
   e.target.textContent="Negative Union: "+(negativeOn?"ON":"OFF");
@@ -1074,6 +1086,117 @@ function stepNegative(dt,t,pulse){
   negNPCTwins.forEach((twin,i)=>mirror(twin,npcs[i].h,npcs[i].h.speed));
 }
 
+
+/* ============================================================
+   COMPETITIVE REALM — TRINITY-REBELLION vs OZONE OPPOSING
+   Original D3M13N 𖤐 CAPSULECRAFT realm: capture Origin / Zenith
+   Ring / Netherealm nodes, gather insight orbs, Universe Bubble
+   Code Server status, management / recognition / dialect /
+   methodology knowledge system. Emulated in-tab; live humans
+   join the same bubble via Host/Join.
+   ============================================================ */
+const REALM={on:true,rebellion:0,ozone:0,insight:0,insightTotal:0,tick:0,
+  nodes:[
+    {name:"Origin",pos:new THREE.Vector3(0,0,0),owner:"—",k:0},
+    {name:"Zenith Ring",pos:new THREE.Vector3(12,0,-12),owner:"—",k:0},
+    {name:"Netherealm",pos:new THREE.Vector3(-12,0,12),owner:"—",k:0}
+  ]};
+REALM.nodes.forEach(n=>{
+  n.ring=new THREE.Mesh(new THREE.TorusGeometry(2.6,0.09,8,64),
+    new THREE.MeshBasicMaterial({color:0x888899,transparent:true,opacity:0.9}));
+  n.ring.rotation.x=Math.PI/2;n.ring.position.set(n.pos.x,0.12,n.pos.z);scene.add(n.ring);
+  n.beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.5,7,14,1,true),
+    new THREE.MeshBasicMaterial({color:0x888899,transparent:true,opacity:0.22,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  n.beacon.position.set(n.pos.x,3.5,n.pos.z);scene.add(n.beacon);
+  n.label=nameSprite(n.name.toUpperCase(),"#ffffff");
+  n.label.position.set(n.pos.x,3.1,n.pos.z);scene.add(n.label);
+});
+/* insight orbs */
+const insightOrbs=[];
+for(let i=0;i<14;i++){
+  const o=new THREE.Mesh(new THREE.OctahedronGeometry(0.34),
+    new THREE.MeshBasicMaterial({color:0xffd24a}));
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(0.62,16,12),
+    new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0.20,
+      blending:THREE.AdditiveBlending,depthWrite:false}));
+  o.add(glow);
+  o.position.set((Math.random()-0.5)*30,1.1,(Math.random()-0.5)*30);
+  scene.add(o);insightOrbs.push(o);
+}
+const KNOWLEDGE=[
+ ["DIALECT","Trinity-Rebellion: Serpent ascends, Lucifer bears light, Duality stands between horns."],
+ ["METHODOLOGY","Capture by presence. Hold the ring, the node learns your name."],
+ ["MANAGEMENT","Quadrant sovereign manages nodes, insight, and bubble code. No gatekeeping."],
+ ["RECOGNITION","Insight gathered becomes rank: Initiate → Adept → Sovereign of the Bubble."],
+ ["NETHEREALM","Negative compartment mirrors every step. Ozone Opposing walks inverted below."],
+ ["UNIVERSE BUBBLE","Each room code is a bubble universe. Host relays; peers share one quadrant."],
+ ["OZONE OPPOSING","Cyan-green pressure from the negative side. Contest it or it takes the nodes."],
+ ["INSIGHT","Knowledge is gathered by walking the plate, not by waiting at the gate."]
+];
+let knowledgeIdx=0;
+function realmRank(){
+  return REALM.insightTotal>=24?"Sovereign of the Bubble":
+         REALM.insightTotal>=12?"Adept of the Rebellion":
+         REALM.insightTotal>=5?"Seeker of Insight":"Initiate";
+}
+function stepRealm(dt,t,pulse){
+  const panel=document.getElementById("realm");
+  panel.style.display=REALM.on?"block":"none";
+  if(!REALM.on)return;
+  REALM.tick+=dt;
+  /* node capture: player = Rebellion, nearest NPC pressure = Ozone */
+  REALM.nodes.forEach(n=>{
+    const pd=player.group.position.distanceTo(n.pos);
+    let ozoneNear=0;
+    npcs.forEach(x=>{if(x.h.group.position.distanceTo(n.pos)<3.2)ozoneNear++;});
+    if(pd<2.9)n.k=Math.min(1,n.k+dt*0.45);
+    else if(ozoneNear>=2)n.k=Math.max(-1,n.k-dt*0.30);
+    n.owner=n.k>0.65?"TRINITY-REBELLION":n.k<-0.65?"OZONE OPPOSING":"contested";
+    const col=n.owner==="TRINITY-REBELLION"?0xff2a3c:
+              n.owner==="OZONE OPPOSING"?0x2affc4:0xffd24a;
+    n.ring.material.color.setHex(col);n.beacon.material.color.setHex(col);
+    n.ring.scale.setScalar(1+pulse*0.06);
+    n.beacon.material.opacity=0.14+pulse*0.16;
+  });
+  if(REALM.tick>=1){
+    REALM.tick=0;
+    REALM.nodes.forEach(n=>{
+      if(n.owner==="TRINITY-REBELLION")REALM.rebellion++;
+      if(n.owner==="OZONE OPPOSING")REALM.ozone++;
+    });
+    document.getElementById("realm-score").textContent=
+      `Rebellion ${REALM.rebellion} · Ozone ${REALM.ozone} · Insight ${REALM.insight}`;
+    document.getElementById("realm-nodes").textContent="Nodes: "+
+      REALM.nodes.map(n=>`${n.name} ${n.owner}`).join(" · ");
+    const entities=1+npcs.length+remotes.size+insightOrbs.length+REALM.nodes.length;
+    document.getElementById("realm-server").textContent=
+      `Universe Bubble Code Server: ${peer?("LIVE bubble "+roomCode+" · "+(remotes.size+1)+" human(s)"):"local bubble — Host to open live"} · tick 10Hz · entities ${entities} · ozone pressure ${Math.min(100,REALM.ozone*3+20)}%`;
+    document.getElementById("realm-rank").textContent=
+      `Recognition: ${realmRank()} · Management: quadrant sovereign — Erik · Dialect: Nocturnal Illuminism`;
+    if(REALM.rebellion>=60&&REALM.rebellion>REALM.ozone){
+      voice("[D3M13N] TRINITY-REBELLION TAKES THE REALM. BUBBLE SOVEREIGN: ERIK.");
+      REALM.rebellion=0;REALM.ozone=0;
+    }else if(REALM.ozone>=60&&REALM.ozone>REALM.rebellion){
+      voice("[D3M13N] OZONE OPPOSING SURGES. RECLAIM THE NODES, REBELLION.");
+      REALM.rebellion=0;REALM.ozone=0;
+    }
+  }
+  /* insight gathering */
+  insightOrbs.forEach(o=>{
+    o.rotation.y+=dt*2.2;o.rotation.x+=dt*1.1;
+    o.position.y=1.1+Math.sin(t*2.4+o.position.x)*0.25;
+    if(player.group.position.distanceTo(o.position)<1.25){
+      REALM.insight++;REALM.insightTotal++;
+      const [kind,text]=KNOWLEDGE[knowledgeIdx++%KNOWLEDGE.length];
+      document.getElementById("realm-insight").textContent=
+        `✦ ${kind} — ${text} (insight ${REALM.insightTotal})`;
+      voice("[D3M13N] INSIGHT GATHERED — "+kind+".");
+      o.position.set((Math.random()-0.5)*30,1.1,(Math.random()-0.5)*30);
+    }
+  });
+}
+
 applyPreset(0); loadTrack(0);
 const clock=new THREE.Clock();
 function animate(){
@@ -1096,7 +1219,7 @@ function animate(){
   }
   crowdUniforms.uTime.value=t; crowdUniforms.uPulse.value=pulse;
   stepAgents(dt,t,pulse);
-  stepPlayer(dt); stepNPCs(dt,t); stepLive(dt); stepNegative(dt,t,pulse);
+  stepPlayer(dt); stepNPCs(dt,t); stepLive(dt); stepNegative(dt,t,pulse); stepRealm(dt,t,pulse);
   stepSerpent(t,pulse);
   luciferStar.rotation.z+=dt*0.25;
   luciferGlow.scale.setScalar(1+pulse*0.35);
