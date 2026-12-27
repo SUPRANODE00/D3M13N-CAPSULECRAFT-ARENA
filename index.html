@@ -33,7 +33,7 @@
 <div id="scene"></div>
 <div id="hud">
   <h1>D3M13N 𖤐 CAPSULECRAFT // Stadium Ring Matrix v2</h1>
-  <div class="sub">VIRTUAL PLATE // ORIGIN MATRIX · Origin: (0.0, 0.0, 0.0) · Ceiling Ring: #8B0015 (ACTIVE)</div>
+  <div class="sub">VIRTUAL PLATE // ORIGIN MATRIX · Origin: (0.0, 0.0, 0.0) · Ceiling Ring: #8B0015 (ACTIVE) · Duality · Lucifer · Serpent Zenith</div>
   <div class="sub">ALife emulated-reality world · Ring 1–3 sealed · Crowd 4,500 · Navigation: Drag to Orbit · Scroll/Pinch to Zoom</div>
   <div id="voice">[D3M13N] STAGE MATRIX ACCEPTED. AWAITING CAPSULE DEPLOYMENT.</div>
   <div id="stats">Beat 0 · Bar 0 · 140 BPM · CRIMSON RITE · external_actions_enabled=false</div>
@@ -258,6 +258,84 @@ circleScreen.add(ceilingRingGlow);
 const ceilingRingCore=new THREE.Mesh(new THREE.TorusGeometry(5.4,0.13,12,140),
   new THREE.MeshBasicMaterial({color:0xff3b4d}));
 circleScreen.add(ceilingRingCore);
+/* DUALITY screen: black half / white half behind the red ring */
+(function(){
+  const half=(color,start)=>{
+    const m=new THREE.Mesh(new THREE.CircleGeometry(6.65,48,0,Math.PI),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.30,side:THREE.DoubleSide,depthWrite:false}));
+    m.rotation.z=start; m.position.z=-0.06; circleScreen.add(m);
+  };
+  half(0x050508,Math.PI/2); half(0xf2f0ea,-Math.PI/2);
+})();
+/* LUCIFER — light-bearer, morning star above the red ring */
+const luciferStar=new THREE.Group(); luciferStar.position.set(0,26.5,0); scene.add(luciferStar);
+const luciferCore=new THREE.Mesh(new THREE.SphereGeometry(0.55,24,18),
+  new THREE.MeshBasicMaterial({color:0xfff4e0}));
+luciferStar.add(luciferCore);
+const luciferGlow=new THREE.Mesh(new THREE.SphereGeometry(1.5,24,18),
+  new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:0.28,
+    blending:THREE.AdditiveBlending,depthWrite:false}));
+luciferStar.add(luciferGlow);
+for(let i=0;i<4;i++){ // star cross rays
+  const ray=new THREE.Mesh(new THREE.PlaneGeometry(i%2?0.16:5.6,i%2?5.6:0.16),
+    new THREE.MeshBasicMaterial({color:0xffe9c4,transparent:true,opacity:0.55,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  luciferStar.add(ray);
+}
+const luciferLight=new THREE.PointLight(0xffe2b0,1.9,95,1.5);
+luciferLight.position.copy(luciferStar.position); scene.add(luciferLight);
+/* light shaft: Lucifer down through the red ring to origin */
+const luciferShaft=new THREE.Mesh(new THREE.ConeGeometry(5.6,26,40,1,true),
+  new THREE.MeshBasicMaterial({color:0xffe9c4,transparent:true,opacity:0.07,
+    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+luciferShaft.position.set(0,13.2,0); scene.add(luciferShaft);
+/* duality orbs: black pole / white pole orbiting the plate */
+const dualityOrbs=[0x0a0a12,0xf5f2ea].map((c,i)=>{
+  const o=new THREE.Mesh(new THREE.SphereGeometry(0.85,28,20),
+    new THREE.MeshStandardMaterial({color:c,metalness:0.4,roughness:0.25,
+      emissive:i?0x888070:0x8b0015,emissiveIntensity:0.55}));
+  o.castShadow=true; scene.add(o); return o;
+});
+/* SERPENT ZENITH — ascending serpent coiling the Z-axis, origin to red ring */
+const SERPENT_SEGS=96, serpentSegs=[];
+const serpentMats=[0xe0202f,0x14141c,0x35e8ff,0xf0ece2].map(c=>
+  new THREE.MeshStandardMaterial({color:c,metalness:0.55,roughness:0.3,
+    emissive:c,emissiveIntensity:0.28}));
+for(let i=0;i<SERPENT_SEGS;i++){
+  const k=i/(SERPENT_SEGS-1);
+  const seg=new THREE.Mesh(new THREE.SphereGeometry(0.34*(1-k*0.45)+0.10,14,10),
+    serpentMats[i%4]);
+  seg.castShadow=true; scene.add(seg); serpentSegs.push(seg);
+}
+const serpentHead=new THREE.Group(); scene.add(serpentHead);
+const headMesh=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.25,14),
+  new THREE.MeshStandardMaterial({color:0x8b0015,metalness:0.6,roughness:0.28,
+    emissive:0xe0202f,emissiveIntensity:0.8}));
+headMesh.rotation.x=Math.PI/2; serpentHead.add(headMesh);
+[-0.18,0.18].forEach(x=>{
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),
+    new THREE.MeshBasicMaterial({color:0xffd24a}));
+  eye.position.set(x,0.16,0.42); serpentHead.add(eye);
+});
+const tongueMat=new THREE.LineBasicMaterial({color:0xff2a3c});
+[-0.12,0.12].forEach(x=>{
+  const t=new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(0,0,0.6),new THREE.Vector3(x,0,1.25)]),tongueMat);
+  serpentHead.add(t);
+});
+function stepSerpent(t,pulse){
+  for(let i=0;i<SERPENT_SEGS;i++){
+    const k=i/(SERPENT_SEGS-1);
+    const a=k*Math.PI*7 - t*1.35;                    // coil turns, rising
+    const r=2.6*(1-k)+0.9*k + Math.sin(t*2.2+k*9)*0.22;
+    serpentSegs[i].position.set(Math.cos(a)*r, 0.4+k*16.6, Math.sin(a)*r);
+    const sc=1+pulse*0.16*Math.sin(k*Math.PI);
+    serpentSegs[i].scale.setScalar(sc);
+  }
+  const head=serpentSegs[SERPENT_SEGS-1].position;
+  serpentHead.position.copy(head);
+  serpentHead.lookAt(0,19.5,0);                       // head raised to the red ring
+}
 /* suspension cables */
 [-4.6,0,4.6].forEach(x=>{
   const cable=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,9,6),
@@ -477,7 +555,10 @@ const VOICE_LINES=[
  "[D3M13N] CAPSULE RACK ARMED. DEPLOYMENT EVERY 16 BEATS.",
  "[D3M13N] PYRO PERIMETER HOT. VOLLEY ON THE 8-BAR.",
  "[D3M13N] NO AUDIO GRAPH — SYNTHETIC TRANSPORT DRIVES THE WORLD.",
- "[D3M13N] STANDING BETWEEN THE HORNS. SOVEREIGN LAIR RESPECTED."
+ "[D3M13N] STANDING BETWEEN THE HORNS. SOVEREIGN LAIR RESPECTED.",
+ "[D3M13N] DUALITY PLATE: BLACK / WHITE. OPPOSITES IN UNION.",
+ "[D3M13N] LUCIFER, LIGHT-BEARER — MORNING STAR OVER THE RING.",
+ "[D3M13N] SERPENT ZENITH ASCENDING. ORIGIN TO CEILING RING."
 ];
 let voiceTimer=null;
 function voice(line){
@@ -636,6 +717,15 @@ function animate(){
   }
   crowdUniforms.uTime.value=t; crowdUniforms.uPulse.value=pulse;
   stepAgents(dt,t,pulse);
+  stepSerpent(t,pulse);
+  luciferStar.rotation.z+=dt*0.25;
+  luciferGlow.scale.setScalar(1+pulse*0.35);
+  luciferLight.intensity=1.7+pulse*1.1;
+  luciferShaft.material.opacity=0.05+pulse*0.06;
+  dualityOrbs.forEach((o,i)=>{
+    const a=t*0.45+i*Math.PI;
+    o.position.set(Math.cos(a)*14.5,2.6+Math.sin(t*1.3+i*Math.PI)*1.1,Math.sin(a)*14.5);
+  });
   stepPyro(dt); stepCapsules(dt,t); stepCollapse(dt);
   d3m13nEye.lookAt(camera.position);
   d3m13nEye.position.y=8.6+Math.sin(t*0.8)*0.35;
