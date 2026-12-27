@@ -30,7 +30,7 @@
 <div id="hud">
   <h1>VIRTUAL PLATE // ORIGIN MATRIX</h1>
   <p>ORIGIN: (0.0, 0.0, 0.0)</p>
-  <p>CEILING RING: #8B0015 (ACTIVE)</p>
+  <p>CEILING RING: #8B0015 (ACTIVE) · DONUT SCREEN: LIVE</p>
   <p>NAVIGATION: Drag to Orbit · Scroll/Pinch to Zoom</p>
 </div>
 <div id="controls">
@@ -163,6 +163,60 @@ const ringGlow=new THREE.Mesh(new THREE.TorusGeometry(5.6,0.55,18,140),
     blending:THREE.AdditiveBlending,depthWrite:false}));
 ringGlow.rotation.x=Math.PI/2; ringGlow.position.y=14.5;
 scene.add(ringGlow);
+
+/* donut screen display (oval Infinity-style band) where the circle is */
+const donutCanvas=document.createElement("canvas");
+donutCanvas.width=2048; donutCanvas.height=256;
+(function drawDonut(){
+  const g=donutCanvas.getContext("2d");
+  g.fillStyle="#05070d"; g.fillRect(0,0,2048,256);
+  const words=["D3M13N 𖤐 CAPSULECRAFT","VIRTUAL PLATE","ORIGIN (0.0, 0.0, 0.0)",
+               "CEILING RING #8B0015","S𖤐S","ORIGIN MATRIX"];
+  const seg=2048/words.length;
+  words.forEach((w,i)=>{
+    const x=i*seg;
+    g.fillStyle=i%2?"rgba(139,0,21,0.85)":"rgba(0,60,80,0.85)";
+    g.fillRect(x+3,8,seg-6,240);
+    for(let r=0;r<8;r++)for(let c=0;c<14;c++){
+      g.fillStyle=(r+c+i)%3?"rgba(255,255,255,0.10)":"rgba(53,232,255,0.35)";
+      g.fillRect(x+12+c*(seg-24)/14,18+r*17,(seg-24)/14-4,11);
+    }
+    g.fillStyle="#ffffff";
+    g.font="bold 34px ui-monospace,Menlo,Consolas,monospace";
+    g.textAlign="center"; g.textBaseline="middle";
+    g.fillText(w,x+seg/2,196,seg-24);
+    g.fillStyle="#e8232f"; g.fillRect(x+3,8,seg-6,7);
+    g.fillStyle="#35e8ff"; g.fillRect(x+3,241,seg-6,7);
+  });
+})();
+const donutTex=new THREE.CanvasTexture(donutCanvas);
+donutTex.encoding=THREE.sRGBEncoding;
+donutTex.wrapS=THREE.RepeatWrapping; donutTex.anisotropy=8;
+const donutGroup=new THREE.Group();
+donutGroup.position.y=14.5; donutGroup.scale.set(1.45,1,1);
+scene.add(donutGroup);
+const donutBand=new THREE.Mesh(
+  new THREE.CylinderGeometry(5.6,5.6,2.5,128,1,true),
+  new THREE.MeshBasicMaterial({map:donutTex,side:THREE.DoubleSide}));
+donutGroup.add(donutBand);
+const donutInnerTex=donutTex.clone();
+donutInnerTex.wrapS=THREE.RepeatWrapping; donutInnerTex.repeat.x=-1;
+const donutInner=new THREE.Mesh(
+  new THREE.CylinderGeometry(5.15,5.15,2.5,128,1,true),
+  new THREE.MeshBasicMaterial({map:donutInnerTex,side:THREE.DoubleSide}));
+donutGroup.add(donutInner);
+[1.25,-1.25].forEach(dy=>{
+  const edge=new THREE.Mesh(new THREE.TorusGeometry(5.6,0.14,12,140),
+    new THREE.MeshBasicMaterial({color:0xff3b4d}));
+  edge.rotation.x=Math.PI/2; edge.position.y=dy;
+  donutGroup.add(edge);
+  const lip=new THREE.Mesh(new THREE.RingGeometry(5.15,5.6,128),
+    new THREE.MeshStandardMaterial({color:0x14161c,metalness:0.8,roughness:0.35,
+      side:THREE.DoubleSide}));
+  lip.rotation.x=-Math.PI/2; lip.position.y=dy;
+  donutGroup.add(lip);
+});
+ceilingRing.visible=false; ringCore.visible=false; ringGlow.visible=false;
 [-4.8,0,4.8].forEach(x=>{
   const cable=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,10,6),
     new THREE.MeshBasicMaterial({color:0x8b0015}));
@@ -215,6 +269,9 @@ function animate(){
     r.material.opacity=ringPulse?(0.45+pulse*0.5):0.7;
   });
   zBeam.material.opacity=0.5+pulse*0.45;
+  donutTex.offset.x=(t*0.02)%1;
+  donutInnerTex.offset.x=(-t*0.02)%1;
+  donutGroup.scale.set(1.45*k,k,k);
   controls.update();
   renderer.render(scene,camera);
 }
