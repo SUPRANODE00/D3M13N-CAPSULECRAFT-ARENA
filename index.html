@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>D3M13N 𖤐 CAPSULECRAFT // Stadium Ring Matrix v2</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;height:100%;overflow:hidden;background:#050208;color:#e8e8f0;
+    font:600 11px/1.45 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+  #scene{position:fixed;inset:0} canvas{display:block}
+  #hud{position:fixed;top:0;left:0;right:0;padding:12px 14px;z-index:20;pointer-events:none;
+    background:linear-gradient(180deg,rgba(5,0,10,.82),transparent)}
+  #hud h1{margin:0;font-size:clamp(15px,3.4vw,26px);color:#fff;text-shadow:0 0 18px #e0202f,0 0 42px #9d00ff}
+  #hud .sub{color:#ff8ae0;text-shadow:0 0 12px #ff0055;margin-top:2px}
+  #voice{margin-top:8px;min-height:16px;color:#00f3ff;text-shadow:0 0 12px #00f3ff;font-size:clamp(11px,2.4vw,14px)}
+  #stats{margin-top:4px;color:#b9a8d9;font-size:10px}
+  #dock{position:fixed;left:10px;right:10px;bottom:10px;z-index:20;display:flex;gap:7px;flex-wrap:wrap;
+    align-items:center;justify-content:center}
+  #dock button,#dock select{background:rgba(18,2,12,.88);border:1px solid #e0202f;color:#e8e8f0;
+    padding:9px 11px;border-radius:3px;cursor:pointer;font:inherit;text-transform:uppercase;transition:.15s}
+  #dock button:hover{background:#e0202f;color:#fff}
+  #dock button.active{box-shadow:0 0 14px #e0202f,inset 0 0 10px #8b0015;color:#fff}
+  #now{padding:9px 12px;border:1px solid #9d00ff;color:#ff8ae0;background:rgba(10,0,18,.85);
+    text-shadow:0 0 12px #ff0055;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #now.pulse{animation:npe 1.1s ease-out} @keyframes npe{0%{filter:brightness(2.8)}100%{filter:brightness(1)}}
+  #bpmWrap{display:flex;align-items:center;gap:6px;background:rgba(18,2,12,.88);border:1px solid #9d00ff;padding:7px 10px}
+  input[type=range]{accent-color:#e0202f;width:90px}
+  #attr{position:fixed;right:12px;top:12px;z-index:20;text-align:right;color:#8f7fb8;font-size:9px;pointer-events:none;max-width:44vw}
+  @media(max-width:640px){#attr{display:none}#dock button{padding:8px 8px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="hud">
+  <h1>D3M13N 𖤐 CAPSULECRAFT // Stadium Ring Matrix v2</h1>
+  <div class="sub">ALife emulated-reality world · Ring 1–3 sealed · Crowd 4,500 · Synthetic transport</div>
+  <div id="voice">[D3M13N] STAGE MATRIX ACCEPTED. AWAITING CAPSULE DEPLOYMENT.</div>
+  <div id="stats">Beat 0 · Bar 0 · 140 BPM · CRIMSON RITE · external_actions_enabled=false</div>
+</div>
+<div id="attr">by ERIK IVAN RIVERA AKA "S𖤐S"<br>DBA "D3M13N 𖤐 CAPSULECRAFT"<br>Drag orbit · Scroll zoom · Space pyro · L launch · C collapse</div>
+<div id="dock">
+  <div id="now">𖤐 Suicide Silence — NVRFXLD</div>
+  <button id="btn-prev">◀◀</button><button id="btn-next">▶▶</button>
+  <button id="btn-loop" class="active">Loop: ONE</button>
+  <button id="btn-shuffle">Shuffle: OFF</button>
+  <button id="btn-yt">Open on YouTube</button>
+  <button id="btn-audio">▶ Synthetic Riff</button>
+  <span id="bpmWrap">BPM <input id="bpm" type="range" min="120" max="180" value="140"><b id="bpmVal">140</b></span>
+  <button id="btn-preset">Preset: CRIMSON RITE</button>
+  <button id="btn-launch">𖤐 Launch Capsules</button>
+  <button id="btn-collapse">Ring Collapse</button>
+  <button id="btn-pyro">Pyro Volley</button>
+  <button id="btn-orbit">Auto-Orbit: OFF</button>
+  <button id="btn-cam">Reset Camera</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+/* D3M13N 𖤐 CAPSULECRAFT // Stadium Ring Matrix v2 — rev 2.7
+   by ERIK IVAN RIVERA AKA "S𖤐S" DBA "D3M13N 𖤐 CAPSULECRAFT"
+   ALife emulated-reality: simulated crowd + flocking agents, in-tab only.
+   Synthetic transport: no cross-origin audio graph; optional generated riff.
+   external_actions_enabled=false */
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+$("scene").appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050208);
+scene.fog=new THREE.FogExp2(0x0a0208,0.011);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,400);
+const defaultCamPos=new THREE.Vector3(0,17,42);
+camera.position.copy(defaultCamPos);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.set(0,4,-4); controls.enableDamping=true; controls.dampingFactor=0.06;
+controls.maxPolarAngle=Math.PI*0.52; controls.minDistance=8; controls.maxDistance=95;
+controls.autoRotateSpeed=0.55;
+
+scene.add(new THREE.AmbientLight(0x40204f,0.85));
+const uvCenterLight=new THREE.PointLight(0x9d00ff,2.4,90,1.6);
+uvCenterLight.position.set(0,16,-4); uvCenterLight.castShadow=true; scene.add(uvCenterLight);
+const keyLight=new THREE.SpotLight(0xffffff,1.15,120,0.55,0.45,1);
+keyLight.position.set(18,34,24); keyLight.castShadow=true;
+keyLight.shadow.mapSize.set(2048,2048); scene.add(keyLight);
+const rimLight=new THREE.PointLight(0xe0202f,1.5,80,1.7);
+rimLight.position.set(-20,9,-24); scene.add(rimLight);
+
+/* ---------- marble plate + sealed Rings 1-3 ---------- */
+function marbleTexture(){
+  const c=document.createElement("canvas"); c.width=c.height=1024;
+  const g=c.getContext("2d");
+  g.fillStyle="#111016"; g.fillRect(0,0,1024,1024);
+  for(let i=0;i<260;i++){ // veins
+    g.strokeStyle=`rgba(${140+Math.random()*80},${120+Math.random()*60},${170+Math.random()*70},${0.05+Math.random()*0.16})`;
+    g.lineWidth=0.6+Math.random()*2.2; g.beginPath();
+    let x=Math.random()*1024,y=Math.random()*1024; g.moveTo(x,y);
+    for(let s=0;s<7;s++){x+=(Math.random()-0.5)*260;y+=(Math.random()-0.5)*260;g.lineTo(x,y);}
+    g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
+const plateGroup=new THREE.Group(); scene.add(plateGroup);
+const plate=new THREE.Mesh(new THREE.CylinderGeometry(23,24,0.7,96),
+  new THREE.MeshStandardMaterial({map:marbleTexture(),metalness:0.55,roughness:0.32}));
+plate.position.y=-0.35; plate.receiveShadow=true; plateGroup.add(plate);
+const ringMats=[0xe0202f,0x9d00ff,0x00f3ff].map(c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.92}));
+const sealedRings=[7,13.5,20].map((r,i)=>{
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.11,10,180),ringMats[i]);
+  ring.rotation.x=Math.PI/2; ring.position.y=0.06; plateGroup.add(ring); return ring;
+});
+/* pentagram sigil inlay */
+(function(){
+  const pts=[]; for(let i=0;i<=5;i++){const a=-Math.PI/2+i*4*Math.PI/5;pts.push(new THREE.Vector3(Math.cos(a)*6.4,0.09,Math.sin(a)*6.4));}
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:0xff0055,transparent:true,opacity:0.85}));
+  plateGroup.add(line);
+})();
+
+/* ---------- stadium bowl tiers ---------- */
+const bowlMat=new THREE.MeshStandardMaterial({color:0x14101e,metalness:0.7,roughness:0.45,side:THREE.DoubleSide});
+for(let tier=0;tier<4;tier++){
+  const r0=26+tier*5.2, y0=tier*3.4;
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(r0+4.6,r0,3.4,96,1,true),bowlMat);
+  wall.position.y=y0+1.7; scene.add(wall);
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(r0+4.6,0.14,8,128),
+    new THREE.MeshBasicMaterial({color:tier%2?0x9d00ff:0xe0202f,transparent:true,opacity:0.65}));
+  lip.rotation.x=Math.PI/2; lip.position.y=y0+3.4; scene.add(lip);
+}
+
+/* ---------- crowd: exactly 4,500 ALife particles, beat shader ---------- */
+const CROWD=4500;
+const crowdGeo=new THREE.BufferGeometry();
+{
+  const pos=new Float32Array(CROWD*3), seed=new Float32Array(CROWD);
+  for(let i=0;i<CROWD;i++){
+    const tier=Math.floor(Math.random()*4), a=Math.random()*Math.PI*2;
+    const r=26.8+tier*5.2+Math.random()*3.6;
+    pos[i*3]=Math.cos(a)*r; pos[i*3+1]=0.7+tier*3.4+Math.random()*2.4; pos[i*3+2]=Math.sin(a)*r;
+    seed[i]=Math.random();
+  }
+  crowdGeo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  crowdGeo.setAttribute("aSeed",new THREE.BufferAttribute(seed,1));
+}
+const crowdUniforms={uTime:{value:0},uPulse:{value:0},uCompress:{value:0},
+  uColorA:{value:new THREE.Color(0xff5a7a)},uColorB:{value:new THREE.Color(0x9d6bff)}};
+const crowdMat=new THREE.ShaderMaterial({uniforms:crowdUniforms,transparent:true,depthWrite:false,
+  blending:THREE.AdditiveBlending,
+  vertexShader:`attribute float aSeed; uniform float uTime,uPulse,uCompress; varying float vS;
+    void main(){ vS=aSeed; vec3 p=position;
+      float bounce=abs(sin(uTime*3.4+aSeed*39.0))*(0.22+uPulse*0.75);
+      p.y+=bounce; p.xz*=1.0-uCompress*0.24;
+      vec4 mv=modelViewMatrix*vec4(p,1.0);
+      gl_PointSize=(2.1+aSeed*3.4+uPulse*2.2)*(120.0/-mv.z);
+      gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`uniform vec3 uColorA,uColorB; uniform float uPulse; varying float vS;
+    void main(){ vec2 d=gl_PointCoord-0.5; float a=smoothstep(0.5,0.05,length(d));
+      vec3 c=mix(uColorA,uColorB,vS)*(0.75+uPulse*0.9);
+      gl_FragColor=vec4(c,a*0.85); }`});
+scene.add(new THREE.Points(crowdGeo,crowdMat));
+
+/* ---------- ALife flocking agents (emulated, in-tab) ---------- */
+const AGENTS=420, agentPos=new Float32Array(AGENTS*3), agentVel=[];
+for(let i=0;i<AGENTS;i++){
+  const a=Math.random()*Math.PI*2,r=9+Math.random()*17;
+  agentPos.set([Math.cos(a)*r,3+Math.random()*13,Math.sin(a)*r],i*3);
+  agentVel.push(new THREE.Vector3((Math.random()-0.5), (Math.random()-0.5)*0.4,(Math.random()-0.5)).multiplyScalar(2.4));
+}
+const agentGeo=new THREE.BufferGeometry();
+agentGeo.setAttribute("position",new THREE.BufferAttribute(agentPos,3));
+const agents=new THREE.Points(agentGeo,new THREE.PointsMaterial({color:0x00f3ff,size:0.34,
+  transparent:true,opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+scene.add(agents);
+const _v=new THREE.Vector3(),_c=new THREE.Vector3();
+function stepAgents(dt,t,pulse){
+  _c.set(0,8+Math.sin(t*0.4)*2,-4);
+  for(let i=0;i<AGENTS;i++){
+    const p=new THREE.Vector3().fromArray(agentPos,i*3), v=agentVel[i];
+    _v.copy(_c).sub(p).multiplyScalar(0.14);            // cohesion to the eye-heart
+    _v.x+=-p.z*0.05; _v.z+=p.x*0.05;                    // orbital swirl
+    _v.y+=Math.sin(t*2.1+i)*0.35+pulse*0.5;             // beat lift
+    v.add(_v.multiplyScalar(dt)).clampLength(1.2,7.5+pulse*4);
+    p.addScaledVector(v,dt);
+    if(p.y<1.2)p.y=1.2; if(p.y>24)p.y=24;
+    p.toArray(agentPos,i*3);
+  }
+  agentGeo.attributes.position.needsUpdate=true;
+}
+
+/* ---------- truss + pendant rings + spot beams ---------- */
+const trussMat=new THREE.MeshStandardMaterial({color:0x1a1a22,metalness:0.92,roughness:0.24,
+  emissive:0x8b0015,emissiveIntensity:0.55});
+const truss=new THREE.Mesh(new THREE.TorusGeometry(24,0.42,10,96),trussMat);
+truss.rotation.x=Math.PI/2; truss.position.y=21; scene.add(truss);
+for(let i=0;i<12;i++){
+  const a=i/12*Math.PI*2;
+  const strut=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,21,8),trussMat);
+  strut.position.set(Math.cos(a)*24,10.5,Math.sin(a)*24); scene.add(strut);
+}
+const pendantGroup=new THREE.Group(); pendantGroup.position.set(0,17.5,-4); scene.add(pendantGroup);
+let ringSpin=true, uvSweep=true;
+[3.2,4.6,6.0].forEach((r,i)=>{
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.13,10,110),
+    new THREE.MeshStandardMaterial({color:0x181820,metalness:0.95,roughness:0.18,
+      emissive:[0xe0202f,0x9d00ff,0x00f3ff][i],emissiveIntensity:0.9}));
+  ring.rotation.x=Math.PI/2+(i-1)*0.22; pendantGroup.add(ring);
+});
+const spotBeams=[];
+for(let i=0;i<8;i++){
+  const a=i/8*Math.PI*2;
+  const pivot=new THREE.Group();
+  pivot.position.set(Math.cos(a)*23,20.6,Math.sin(a)*23);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(3.4,24,24,1,true),
+    new THREE.MeshBasicMaterial({color:0xe0202f,transparent:true,opacity:0.10,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  cone.position.y=-12; pivot.add(cone);
+  pivot.lookAt(0,0,-4); pivot.rotateX(-Math.PI/2);
+  scene.add(pivot); spotBeams.push({mesh:cone,pivot,baseA:a});
+}
+
+/* ---------- command podium + capsule rack ---------- */
+const podiumGroup=new THREE.Group();
+podiumGroup.position.set(0,0,-11); podiumGroup.rotation.y=Math.PI; scene.add(podiumGroup);
+const podiumMat=new THREE.MeshStandardMaterial({color:0x0d0d12,metalness:0.88,roughness:0.26});
+[[4.2,4.8,0.5,0.25],[3.4,3.9,0.55,0.78]].forEach(([rt,rb,h,y])=>{
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,8),podiumMat);
+  m.position.y=y; m.castShadow=m.receiveShadow=true; podiumGroup.add(m);
+});
+const consoleSlab=new THREE.Mesh(new THREE.BoxGeometry(4.4,0.18,1.5),
+  new THREE.MeshStandardMaterial({color:0x14141a,metalness:0.9,roughness:0.2}));
+consoleSlab.position.set(0,1.16,-1.2); consoleSlab.rotation.x=-0.28; podiumGroup.add(consoleSlab);
+const consoleGlowMat=new THREE.MeshBasicMaterial({color:0xe0202f,transparent:true,opacity:0.92});
+for(let i=-3;i<=3;i++){
+  const bar=new THREE.Mesh(new THREE.PlaneGeometry(0.35,0.09),consoleGlowMat);
+  bar.position.set(i*0.52,1.29,-1.2); bar.rotation.x=-Math.PI/2+0.28; podiumGroup.add(bar);
+}
+const capsuleRack=new THREE.Group(); capsuleRack.position.set(0,1.1,1.4); podiumGroup.add(capsuleRack);
+const capsuleShellMat=new THREE.MeshStandardMaterial({color:0x1c1c26,metalness:0.92,roughness:0.16});
+const capsuleGlowMats=[0x00f3ff,0xff0055,0x9d00ff].map(c=>new THREE.MeshBasicMaterial({color:c}));
+const capsules=[];
+for(let i=0;i<6;i++){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.75,18),capsuleShellMat);
+  body.castShadow=true;
+  const capT=new THREE.Mesh(new THREE.SphereGeometry(0.24,18,12),capsuleShellMat); capT.position.y=0.375;
+  const capB=capT.clone(); capB.position.y=-0.375;
+  const sigil=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.04,8,28),capsuleGlowMats[i%3]);
+  sigil.rotation.x=Math.PI/2;
+  g.add(body,capT,capB,sigil);
+  const home=new THREE.Vector3((i%3-1)*0.95,0.55,Math.floor(i/3)*0.95-0.5);
+  g.position.copy(home); capsuleRack.add(g);
+  // trail: fading line of recent positions (world space)
+  const trailGeo=new THREE.BufferGeometry();
+  trailGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(42*3),3));
+  const trail=new THREE.Line(trailGeo,new THREE.LineBasicMaterial({color:[0x00f3ff,0xff0055,0x9d00ff][i%3],
+    transparent:true,opacity:0.75,blending:THREE.AdditiveBlending}));
+  trail.frustumCulled=false; scene.add(trail);
+  capsules.push({mesh:g,sigil,home,phase:Math.random()*6.28,deployed:false,
+    state:"rack",vel:new THREE.Vector3(),trail,trailPts:[]});
+}
+/* launch physics */
+let launchQueue=[];
+function launchCapsules(){
+  capsules.forEach((c,i)=>{ if(c.state==="rack") launchQueue.push({c,at:performance.now()+i*190}); });
+  voice("[D3M13N] CAPSULE DEPLOYMENT — PROJECTILE PODS AWAY.");
+  pyroVolley();
+}
+function stepCapsules(dt,t){
+  const now=performance.now();
+  launchQueue=launchQueue.filter(q=>{
+    if(now<q.at) return true;
+    const c=q.c; c.state="flying"; c.trailPts.length=0;
+    scene.attach(c.mesh);
+    const a=Math.random()*Math.PI*2;
+    c.vel.set(Math.cos(a)*(5+Math.random()*4),13.5+Math.random()*3.5,Math.sin(a)*(5+Math.random()*4)+4);
+    return false;
+  });
+  capsules.forEach(c=>{
+    c.sigil.rotation.z+=dt*(c.state==="flying"?7:c.deployed?2.4:0.7);
+    if(c.state==="rack"){
+      c.mesh.position.y=c.home.y+Math.sin(t*1.6+c.phase)*0.07+(c.deployed?0.35:0);
+      c.mesh.rotation.y+=dt*(c.deployed?1.5:0.25);
+    }else if(c.state==="flying"){
+      c.vel.y-=16.5*dt;                                  // gravity
+      c.mesh.position.addScaledVector(c.vel,dt);
+      c.mesh.rotation.x+=dt*4.2; c.mesh.rotation.y+=dt*3.1;
+      c.trailPts.unshift(c.mesh.position.clone());
+      if(c.trailPts.length>42)c.trailPts.pop();
+      const arr=c.trail.geometry.attributes.position.array;
+      for(let i=0;i<42;i++){const p=c.trailPts[Math.min(i,c.trailPts.length-1)]||c.mesh.position;
+        arr.set([p.x,p.y,p.z],i*3);}
+      c.trail.geometry.attributes.position.needsUpdate=true;
+      if(c.mesh.position.y<=0.45&&c.vel.y<0){            // landing burst + rearm
+        firePyro(Math.floor(Math.random()*8),0.8);
+        c.state="return"; c.vel.set(0,0,0);
+      }
+    }else if(c.state==="return"){
+      const target=capsuleRack.localToWorld(c.home.clone());
+      c.mesh.position.lerp(target,Math.min(1,dt*1.7));
+      c.mesh.rotation.x*=0.92; c.mesh.rotation.z*=0.92;
+      if(c.mesh.position.distanceTo(target)<0.14){
+        capsuleRack.attach(c.mesh); c.mesh.position.copy(c.home);
+        c.mesh.rotation.set(0,0,0); c.state="rack"; c.trailPts.length=0;
+        const arr=c.trail.geometry.attributes.position.array; arr.fill(0);
+        c.trail.geometry.attributes.position.needsUpdate=true;
+      }
+    }
+  });
+}
+
+/* ---------- D3M13N eye ---------- */
+const d3m13nEye=new THREE.Group(); d3m13nEye.position.set(0,8.6,-11); scene.add(d3m13nEye);
+const eyeWhite=new THREE.Mesh(new THREE.SphereGeometry(1.55,40,28),
+  new THREE.MeshStandardMaterial({color:0x16040f,metalness:0.45,roughness:0.3,
+    emissive:0x8b0015,emissiveIntensity:0.85}));
+eyeWhite.castShadow=true; d3m13nEye.add(eyeWhite);
+const iris=new THREE.Mesh(new THREE.RingGeometry(0.55,0.74,56),
+  new THREE.MeshBasicMaterial({color:0xe0202f,side:THREE.DoubleSide}));
+iris.position.z=1.5; d3m13nEye.add(iris);
+const pupil=new THREE.Mesh(new THREE.SphereGeometry(0.43,26,18),
+  new THREE.MeshBasicMaterial({color:0x000000}));
+pupil.position.z=1.55; d3m13nEye.add(pupil);
+const eyeSigilMat=new THREE.MeshBasicMaterial({color:0x9d00ff,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+const eyeSigil=new THREE.Mesh(new THREE.TorusGeometry(2.0,0.05,8,72),eyeSigilMat);
+eyeSigil.position.z=1.15; d3m13nEye.add(eyeSigil);
+
+/* ---------- perimeter pyro ---------- */
+const pyroEmitters=[],PYRO_COUNT=8;
+for(let i=0;i<PYRO_COUNT;i++){
+  const a=i/PYRO_COUNT*Math.PI*2,x=Math.cos(a)*21.5,z=Math.sin(a)*21.5;
+  const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.44,1.1,14),
+    new THREE.MeshStandardMaterial({color:0x16161c,metalness:0.9,roughness:0.25}));
+  nozzle.position.set(x,0.55,z); scene.add(nozzle);
+  const jet=new THREE.Mesh(new THREE.ConeGeometry(1.05,7.2,18,1,true),
+    new THREE.MeshBasicMaterial({color:0xff5a1e,transparent:true,opacity:0,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  jet.position.set(x,4,z); jet.visible=false; scene.add(jet);
+  const sparks=new THREE.Points(new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({color:0xffb03a,size:0.16,transparent:true,opacity:0,
+      blending:THREE.AdditiveBlending,depthWrite:false}));
+  const sp=new Float32Array(90*3);
+  sparks.geometry.setAttribute("position",new THREE.BufferAttribute(sp,3));
+  sparks.position.set(x,1,z); sparks.visible=false; scene.add(sparks);
+  pyroEmitters.push({jet,sparks,t:0,dur:1.1,firing:false});
+}
+function firePyro(idx,duration=1.1){
+  const e=pyroEmitters[((idx%PYRO_COUNT)+PYRO_COUNT)%PYRO_COUNT];
+  e.firing=true; e.t=e.dur=duration; e.jet.visible=e.sparks.visible=true;
+}
+function pyroVolley(){
+  for(let i=0;i<4;i++){ setTimeout(()=>firePyro(i*2),i*55); setTimeout(()=>firePyro(i*2+1),i*55+40); }
+}
+function stepPyro(dt){
+  pyroEmitters.forEach(e=>{
+    if(!e.firing)return;
+    e.t-=dt;
+    if(e.t<=0){e.firing=false;e.jet.visible=e.sparks.visible=false;e.jet.material.opacity=0;return;}
+    const k=e.t/e.dur;
+    e.jet.material.opacity=0.55*k*(0.75+Math.random()*0.35);
+    const s=0.65+(1-k)*0.7;
+    e.jet.scale.set(s,0.9+Math.random()*0.35,s);
+    e.jet.position.y=3.2+(1-k)*1.5;
+    const arr=e.sparks.geometry.attributes.position.array;
+    for(let i=0;i<90;i++){
+      arr[i*3]=(Math.random()-0.5)*1.7*(1-k+0.3);
+      arr[i*3+1]=Math.random()*6.4*(1-k*0.5);
+      arr[i*3+2]=(Math.random()-0.5)*1.7*(1-k+0.3);
+    }
+    e.sparks.geometry.attributes.position.needsUpdate=true;
+    e.sparks.material.opacity=0.9*k;
+  });
+}
+
+/* ---------- lighting presets ---------- */
+const LIGHT_PRESETS=[
+ {name:"CRIMSON RITE",fog:0x0a0208,density:0.011,spot:0xe0202f,spotOp:0.10,uv:0x9d00ff,uvI:2.4,truss:0x8b0015,exp:1.12},
+ {name:"UV PENITENTIARY",fog:0x05000f,density:0.017,spot:0x9d00ff,spotOp:0.16,uv:0x6200ff,uvI:3.2,truss:0x4b00a0,exp:0.98},
+ {name:"STROBE COLLAPSE",fog:0x120006,density:0.023,spot:0xff0055,spotOp:0.22,uv:0xe0202f,uvI:4.4,truss:0xff0033,exp:1.3}
+];
+let presetIndex=0;
+function applyPreset(i){
+  presetIndex=((i%3)+3)%3; const p=LIGHT_PRESETS[presetIndex];
+  scene.fog.color.setHex(p.fog); scene.fog.density=p.density;
+  scene.background.setHex(p.fog);
+  spotBeams.forEach(b=>{b.mesh.material.color.setHex(p.spot);b.mesh.material.opacity=p.spotOp;});
+  uvCenterLight.color.setHex(p.uv); uvCenterLight.intensity=p.uvI;
+  trussMat.emissive.setHex(p.truss);
+  renderer.toneMappingExposure=p.exp;
+  $("btn-preset").textContent="Preset: "+p.name;
+}
+
+/* ---------- ring collapse / reseal ---------- */
+let collapseTarget=0,collapseK=0;
+function toggleCollapse(){
+  collapseTarget=collapseTarget?0:1;
+  $("btn-collapse").textContent=collapseTarget?"Reseal Rings":"Ring Collapse";
+  $("btn-collapse").classList.toggle("active",!!collapseTarget);
+  voice(collapseTarget?"[D3M13N] RING COLLAPSE — MARBLE PLATE CONTRACTING. FOG RE-TINTED."
+                      :"[D3M13N] RESEALING RINGS 1–3. MATRIX RESTORED.");
+  if(collapseTarget)pyroVolley();
+}
+function stepCollapse(dt){
+  collapseK+=(collapseTarget-collapseK)*Math.min(1,dt*1.15);
+  const k=collapseK;
+  plateGroup.scale.set(1-k*0.42,1,1-k*0.42);
+  plateGroup.rotation.y=k*0.6;
+  sealedRings.forEach((r,i)=>{ r.position.y=0.06+k*(0.8+i*0.85); r.rotation.z=k*(i-1)*0.16; });
+  crowdUniforms.uCompress.value=k;
+  if(k>0.02&&collapseTarget){ scene.fog.color.setHex(0x1c0212); scene.fog.density=0.011+k*0.016; }
+}
+
+/* ---------- HUD voice layer ---------- */
+const VOICE_LINES=[
+ "[D3M13N] STAGE MATRIX ACCEPTED. RING 1–3 SEALED.",
+ "[D3M13N] CROWD PARTICLES: 4,500. ALIFE AGENTS SWARMING.",
+ "[D3M13N] MEDIA DOCK ONLINE. TRANSPORT LOCKED TO THE GRID.",
+ "[D3M13N] THE EYE TRACKS YOU. IRIS DILATES ON THE KICK.",
+ "[D3M13N] CAPSULE RACK ARMED. DEPLOYMENT EVERY 16 BEATS.",
+ "[D3M13N] PYRO PERIMETER HOT. VOLLEY ON THE 8-BAR.",
+ "[D3M13N] NO AUDIO GRAPH — SYNTHETIC TRANSPORT DRIVES THE WORLD.",
+ "[D3M13N] STANDING BETWEEN THE HORNS. SOVEREIGN LAIR RESPECTED."
+];
+let voiceTimer=null;
+function voice(line){
+  const el=$("voice"); el.textContent=""; let i=0;
+  clearInterval(voiceTimer);
+  voiceTimer=setInterval(()=>{ el.textContent=line.slice(0,++i);
+    if(i>=line.length)clearInterval(voiceTimer); },17);
+}
+
+/* ---------- deathcore media dock ---------- */
+const D3M13N_PLAYLIST=[
+ "Suicide Silence — NVRFXLD","Lorna Shore — To the Hellfire",
+ "Slaughter to Prevail — Demolisher","Whitechapel — The Saw Is the Law",
+ "Thy Art Is Murder — Reign of Darkness","Shadow of Intent — The Heretic Prevails",
+ "Brand of Sacrifice — Eclipse","Fit for an Autopsy — Far from Heaven",
+ "Spite — IED","Signs of the Swarm — Amongst the Low",
+ "Carnifex — Drown Me in Blood","Job for a Cowboy — Entombment of a Machine"
+].map(title=>({title,id:""}));
+let trackIndex=0,loopOne=true,shuffleOn=false; const history=[];
+let advanceTimer=null;
+function loadTrack(i,fromHistory=false){
+  trackIndex=((i%D3M13N_PLAYLIST.length)+D3M13N_PLAYLIST.length)%D3M13N_PLAYLIST.length;
+  const now=$("now"); now.textContent="𖤐 "+D3M13N_PLAYLIST[trackIndex].title;
+  now.classList.remove("pulse"); void now.offsetWidth; now.classList.add("pulse");
+  if(!fromHistory&&history[history.length-1]!==trackIndex)history.push(trackIndex);
+  if(history.length>24)history.shift();
+  armAutoAdvance();
+}
+function nextTrack(){
+  if(shuffleOn){let n;do{n=Math.floor(Math.random()*D3M13N_PLAYLIST.length);}
+    while(n===trackIndex);return loadTrack(n);}
+  loadTrack(trackIndex+1);
+}
+function prevTrack(){
+  if(history.length>1){history.pop();loadTrack(history[history.length-1],true);}
+  else loadTrack(trackIndex-1,true);
+}
+function armAutoAdvance(){
+  clearTimeout(advanceTimer); if(loopOne)return;
+  advanceTimer=setTimeout(nextTrack,210000);
+}
+$("btn-next").onclick=nextTrack; $("btn-prev").onclick=prevTrack;
+$("btn-shuffle").onclick=e=>{shuffleOn=!shuffleOn;
+  e.target.classList.toggle("active",shuffleOn);
+  e.target.textContent="Shuffle: "+(shuffleOn?"ON":"OFF");};
+$("btn-loop").onclick=e=>{loopOne=!loopOne;
+  e.target.classList.toggle("active",loopOne);
+  e.target.textContent="Loop: "+(loopOne?"ONE":"OFF"); armAutoAdvance();};
+$("btn-yt").onclick=()=>window.open(
+  "https://www.youtube.com/results?search_query="+
+  encodeURIComponent(D3M13N_PLAYLIST[trackIndex].title),"_blank","noopener");
+
+/* ---------- synthetic WebAudio riff (generated, original) ---------- */
+let BPM=140, audioCtx=null, audioOn=false, nextNoteTime=0, step16=0, audioTimer=null;
+function kick(t){const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+0.12);
+  g.gain.setValueAtTime(0.9,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
+  o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+0.18);}
+function noiseHit(t, dur, gain, freq){const len=audioCtx.sampleRate*dur;
+  const buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=audioCtx.createBufferSource();src.buffer=buf;
+  const f=audioCtx.createBiquadFilter();f.type="highpass";f.frequency.value=freq;
+  const g=audioCtx.createGain();g.gain.value=gain;
+  src.connect(f).connect(g).connect(audioCtx.destination);src.start(t);}
+function riffNote(t,semi){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),
+  f=audioCtx.createBiquadFilter();
+  o.type="sawtooth";o.frequency.value=55*Math.pow(2,semi/12);   // drop-A chug register
+  f.type="lowpass";f.frequency.value=900;
+  g.gain.setValueAtTime(0.20,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.13);
+  o.connect(f).connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+0.15);}
+const RIFF=[0,0,12,0, 0,10,0,0, 0,0,12,0, 13,12,10,8];
+function scheduleAudio(){
+  const spb=60/BPM/4;
+  while(nextNoteTime<audioCtx.currentTime+0.14){
+    const s=step16%16;
+    if(s%4===0)kick(nextNoteTime);
+    if(s===4||s===12)noiseHit(nextNoteTime,0.14,0.5,1400);       // snare
+    if(s%2===0)noiseHit(nextNoteTime,0.04,0.14,7000);            // hat
+    if(s%2===0)riffNote(nextNoteTime,RIFF[s]);
+    nextNoteTime+=spb; step16++;
+  }
+}
+$("btn-audio").onclick=e=>{
+  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  audioOn=!audioOn;
+  if(audioOn){audioCtx.resume();step16=0;nextNoteTime=audioCtx.currentTime+0.06;
+    audioTimer=setInterval(scheduleAudio,40);
+    e.target.textContent="■ Synthetic Riff";e.target.classList.add("active");
+    voice("[D3M13N] SYNTHETIC RIFF LIVE — GENERATED IN-TAB, "+BPM+" BPM.");}
+  else{clearInterval(audioTimer);e.target.textContent="▶ Synthetic Riff";
+    e.target.classList.remove("active");}
+};
+$("bpm").oninput=e=>{BPM=+e.target.value;$("bpmVal").textContent=BPM;};
+
+/* ---------- transport + main loop ---------- */
+let lastBeat=-1, elapsedTransport=0;
+function transport(dt){
+  elapsedTransport+=dt;
+  const beatDur=60/BPM, beat=Math.floor(elapsedTransport/beatDur);
+  const phase=(elapsedTransport%beatDur)/beatDur, pulse=Math.pow(1-phase,1.6);
+  if(beat!==lastBeat){
+    lastBeat=beat;
+    if(beat%4===0)firePyro((beat/4)%PYRO_COUNT);
+    if(beat>0&&beat%32===0){pyroVolley();voice(VOICE_LINES[(beat/32)%VOICE_LINES.length]);}
+    if(beat>0&&beat%16===0)capsules.forEach(c=>c.deployed=!c.deployed);
+    $("stats").textContent=`Beat ${beat} · Bar ${Math.floor(beat/4)} · ${BPM} BPM · `+
+      `${LIGHT_PRESETS[presetIndex].name} · Crowd 4,500 · ALife ${AGENTS} · external_actions_enabled=false`;
+  }
+  return pulse;
+}
+$("btn-preset").onclick=()=>applyPreset(presetIndex+1);
+$("btn-pyro").onclick=pyroVolley;
+$("btn-launch").onclick=launchCapsules;
+$("btn-collapse").onclick=toggleCollapse;
+$("btn-orbit").onclick=e=>{controls.autoRotate=!controls.autoRotate;
+  e.target.classList.toggle("active",controls.autoRotate);
+  e.target.textContent="Auto-Orbit: "+(controls.autoRotate?"ON":"OFF");};
+$("btn-cam").onclick=()=>{camera.position.copy(defaultCamPos);controls.target.set(0,4,-4);};
+addEventListener("keydown",e=>{
+  if(e.code==="Space"){e.preventDefault();pyroVolley();}
+  else if(e.key==="l"||e.key==="L")launchCapsules();
+  else if(e.key==="c"||e.key==="C")toggleCollapse();
+  else if(e.key==="p"||e.key==="P")applyPreset(presetIndex+1);
+  else if(e.key==="ArrowRight")nextTrack();
+  else if(e.key==="ArrowLeft")prevTrack();
+});
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+applyPreset(0); loadTrack(0);
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05), t=clock.elapsedTime;
+  const pulse=transport(dt), preset=LIGHT_PRESETS[presetIndex];
+  if(ringSpin){pendantGroup.rotation.y+=dt*0.22;
+    pendantGroup.children.forEach((r,i)=>{r.rotation.z+=dt*(0.12+i*0.07);});}
+  if(uvSweep){
+    spotBeams.forEach((b,i)=>{
+      b.pivot.rotation.y=Math.sin(t*0.55+i*0.8)*0.16;
+      b.mesh.material.opacity=preset.spotOp*(0.75+pulse*0.8);
+    });
+    uvCenterLight.intensity=preset.uvI+Math.sin(t*2.5)*0.5+pulse*1.5;
+  }
+  crowdUniforms.uTime.value=t; crowdUniforms.uPulse.value=pulse;
+  stepAgents(dt,t,pulse);
+  stepPyro(dt); stepCapsules(dt,t); stepCollapse(dt);
+  d3m13nEye.lookAt(camera.position);
+  d3m13nEye.position.y=8.6+Math.sin(t*0.8)*0.35;
+  const dilate=1+pulse*0.35+Math.sin(t*0.8)*0.06;
+  iris.scale.setScalar(dilate); pupil.scale.setScalar(dilate*0.92);
+  eyeSigil.rotation.z+=dt*0.6;
+  eyeSigilMat.opacity=0.4+pulse*0.45;
+  eyeWhite.material.emissiveIntensity=0.6+pulse*1.15+(collapseK*1.4);
+  consoleGlowMat.opacity=0.65+pulse*0.35;
+  ringMats.forEach((m,i)=>m.opacity=0.65+pulse*0.35);
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
