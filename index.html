@@ -27,6 +27,15 @@
   input[type=range]{accent-color:#e0202f;width:90px}
   #attr{position:fixed;right:12px;top:12px;z-index:20;text-align:right;color:#8f7fb8;font-size:9px;pointer-events:none;max-width:44vw}
   @media(max-width:640px){#attr{display:none}#dock button{padding:8px 8px;font-size:10px}}
+
+  body:not(.show-ui) #dock, body:not(.show-ui) #realm, body:not(.show-ui) #attr{display:none !important}
+  body:not(.show-ui) #joy{opacity:0;pointer-events:none}
+  #hud{max-width:min(520px,92vw);padding:10px 13px;background:rgba(2,10,16,.55)}
+  #voice,#stats{display:none}
+  body.show-ui #voice,body.show-ui #stats{display:block}
+  #btn-ui{position:fixed;right:14px;bottom:14px;z-index:30;width:46px;height:46px;border-radius:50%;
+    border:1px solid rgba(53,232,255,.7);background:rgba(2,10,16,.72);color:#bffcff;
+    font-size:19px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -47,6 +56,7 @@
   <div id="realm-insight" style="margin-top:6px;color:#ffd24a;font-size:11px;min-height:28px">Knowledge-gathering: walk into insight orbs. Capture nodes by standing in their ring.</div>
   <div id="realm-rank" style="margin-top:4px;color:#b9a8d9;font-size:11px">Recognition: Initiate · Management: quadrant sovereign — Erik</div>
 </div>
+<button id="btn-ui" title="Show controls">☰</button>
 <div id="joy" style="position:fixed;left:18px;bottom:118px;width:104px;height:104px;border:1px solid rgba(53,232,255,.6);border-radius:50%;z-index:21;background:rgba(2,10,16,.35);touch-action:none"><div id="joy-knob" style="position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(224,32,47,.75);box-shadow:0 0 16px #e0202f"></div></div>
 <div id="dock">
   <div id="now">𖤐 Suicide Silence — NVRFXLD</div>
@@ -957,6 +967,10 @@ function startPeer(id,onOpen){
     else setLive("Live error: "+err.type);
   });
 }
+document.getElementById("btn-ui").onclick=e=>{
+  document.body.classList.toggle("show-ui");
+  e.target.textContent=document.body.classList.contains("show-ui")?"✕":"☰";
+};
 document.getElementById("btn-colab").onclick=()=>window.open(
   "https://colab.research.google.com/github/SUPRANODE00/D3M13N-CAPSULECRAFT-ARENA/blob/main/colab/D3M13N_Arena_Bubble_Server.ipynb","_blank","noopener");
 document.getElementById("btn-matlab").onclick=()=>window.open(
@@ -1162,7 +1176,7 @@ function realmRank(){
 }
 function stepRealm(dt,t,pulse){
   const panel=document.getElementById("realm");
-  panel.style.display=REALM.on?"block":"none";
+  panel.style.display=(REALM.on&&document.body.classList.contains("show-ui"))?"block":"none";
   if(!REALM.on)return;
   REALM.tick+=dt;
   /* node capture: player = Rebellion, nearest NPC pressure = Ozone */
