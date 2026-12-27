@@ -30,7 +30,7 @@
 <div id="hud">
   <h1>VIRTUAL PLATE // ORIGIN MATRIX</h1>
   <p>ORIGIN: (0.0, 0.0, 0.0)</p>
-  <p>CEILING RING: #8B0015 (ACTIVE) · DONUT SCREEN: LIVE</p>
+  <p>CEILING RING: #8B0015 (ACTIVE) · DONUT SCREEN: LIVE<br>BIONODE-02 · THREE-WORLD BRIDGE</p>
   <p>NAVIGATION: Drag to Orbit · Scroll/Pinch to Zoom</p>
 </div>
 <div id="controls">
@@ -60,7 +60,7 @@ scene.background=new THREE.Color(0x04070c);
 scene.fog=new THREE.FogExp2(0x04070c,0.012);
 
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,0.1,300);
-const defaultCamPos=new THREE.Vector3(17,15,26);
+const defaultCamPos=new THREE.Vector3(26,22,40);
 camera.position.copy(defaultCamPos);
 const controls=new THREE.OrbitControls(camera,renderer.domElement);
 controls.target.set(0,1.5,0);
@@ -81,7 +81,7 @@ cyanLight.position.set(0,3,0); scene.add(cyanLight);
 /* checker marble plate */
 function checkerTexture(){
   const c=document.createElement("canvas"); c.width=c.height=1024;
-  const g=c.getContext("2d"), N=12, cell=1024/N;
+  const g=c.getContext("2d"), N=24, cell=1024/N;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const dark=(x+y)%2===0;
     g.fillStyle=dark?"#101014":"#e9e7e2";
@@ -103,13 +103,13 @@ function checkerTexture(){
   return t;
 }
 const plate=new THREE.Mesh(
-  new THREE.BoxGeometry(36,0.7,36),
+  new THREE.BoxGeometry(72,0.7,72),
   new THREE.MeshStandardMaterial({map:checkerTexture(),metalness:0.35,roughness:0.28}));
 plate.position.y=-0.35; plate.receiveShadow=true;
 scene.add(plate);
 
 /* dark grid void */
-const grid=new THREE.GridHelper(220,72,0x0e4a5a,0x0a2e3d);
+const grid=new THREE.GridHelper(320,96,0x0e4a5a,0x0a2e3d);
 grid.position.y=-0.78;
 grid.material.transparent=true; grid.material.opacity=0.5;
 scene.add(grid);
@@ -117,12 +117,12 @@ scene.add(grid);
 /* cyan origin axes with ticks */
 (function(){
   const mat=new THREE.LineBasicMaterial({color:0x35e8ff,transparent:true,opacity:0.9});
-  [[-17.5,0,17.5,0],[0,-17.5,0,17.5]].forEach(([x1,z1,x2,z2])=>{
+  [[-35.5,0,35.5,0],[0,-35.5,0,35.5]].forEach(([x1,z1,x2,z2])=>{
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(x1,0.08,z1),new THREE.Vector3(x2,0.08,z2)]),mat));
   });
   const ticks=[];
-  for(let i=-16;i<=16;i+=2){
+  for(let i=-34;i<=34;i+=2){
     ticks.push(new THREE.Vector3(i,0.08,-0.45),new THREE.Vector3(i,0.08,0.45),
                new THREE.Vector3(-0.45,0.08,i),new THREE.Vector3(0.45,0.08,i));
   }
@@ -170,8 +170,9 @@ donutCanvas.width=2048; donutCanvas.height=256;
 (function drawDonut(){
   const g=donutCanvas.getContext("2d");
   g.fillStyle="#05070d"; g.fillRect(0,0,2048,256);
-  const words=["D3M13N 𖤐 CAPSULECRAFT","VIRTUAL PLATE","ORIGIN (0.0, 0.0, 0.0)",
-               "CEILING RING #8B0015","S𖤐S","ORIGIN MATRIX"];
+  const words=["D3M13N 𖤐 CAPSULECRAFT","WORLD ONE · DIGITAL ORIGIN",
+               "WORLD TWO · STATE-MEDIUM","WORLD THREE · PHYSICAL EMERGENCE",
+               "VIRGIN_STATE → EVOKED_POTENTIAL","BIONODE-02 · REFLECTIVE TEMPLE"];
   const seg=2048/words.length;
   words.forEach((w,i)=>{
     const x=i*seg;
@@ -250,6 +251,81 @@ addEventListener("resize",()=>{
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
+
+
+/* BIONODE-02 — THE REFLECTIVE TEMPLE
+   Three-world bridge into variable resources.
+   Architecture: CENTENNIAL OUROBORIC MANDALA · Primary axis: ZENITH-AXIS
+   Coordinates: ENU (East-North-Up) · Physical reference: Ball Grid Array (BGA)
+   Topology: Digital <-> State-Medium <-> Physical
+   Operating principle: compartmentalized, consent-based, independently
+   verified intelligence. external_actions_enabled=false. */
+const D3M13N_BRIDGE={
+  designation:"BIONODE-02 — THE REFLECTIVE TEMPLE",
+  architecture:"CENTENNIAL OUROBORIC MANDALA",
+  primaryAxis:"ZENITH-AXIS",
+  coordinates:"ENU",
+  physicalReference:"BGA",
+  external_actions_enabled:false,
+  worldOne:{ /* DIGITAL ORIGIN — inward-facing, faceless compartment */
+    name:"WORLD ONE — DIGITAL ORIGIN",
+    privateComputationalIdentity:null,
+    compartmentalizedMemory:{},
+    nodeIdentity:null,
+    internalEventQueue:[],
+    oppositePolarityRepresentation:true,
+    originAuthentication:"PENDING",
+    provenance:[],
+    accessRestrictions:"CONSENT-BASED"
+  },
+  worldTwo:{ /* THE TEMPLE / STATE-MEDIUM — reflective throughput bridge */
+    name:"WORLD TWO — THE TEMPLE / STATE-MEDIUM",
+    bidirectionalExchange:true,
+    digitalToPhysical:null,
+    physicalToDigital:null,
+    identityVerification:"PENDING",
+    coordinateTransform:"ENU<->PLATE",
+    signalClassification:null,
+    errorDetection:true,
+    compartmentalizedStateSync:{}
+  },
+  worldThree:{ /* PHYSICAL EMERGENCE — validated offspring artifact */
+    name:"WORLD THREE — PHYSICAL EMERGENCE",
+    validatedArtifact:null,
+    modelState:null,
+    synchronizedRepresentation:null,
+    verifiedMeasurementRecord:null,
+    researchHypothesis:null,
+    authorizedInstance:null
+  },
+  /* virgin-mind / evoked-potential principle */
+  virginMind:{
+    state:"VIRGIN_STATE",          /* uninitialized model state */
+    darkness:"UNOBSERVED",         /* unobserved / unavailable information */
+    light:null,                    /* acquired information */
+    evokedPotential:null,          /* measured response to a defined stimulus */
+    integration:null,              /* validated combination of information */
+    birth:null,                    /* creation of a new computational artifact */
+    reflection:null                /* independent comparison of representations */
+  },
+  evoked(stimulus,response){
+    this.virginMind.state="EVOKED_POTENTIAL";
+    this.virginMind.evokedPotential={stimulus:stimulus,response:response,
+      at:new Date().toISOString()};
+    this.worldOne.internalEventQueue.push(this.virginMind.evokedPotential);
+    return this.virginMind.evokedPotential;
+  },
+  integrate(){
+    if(!this.virginMind.evokedPotential) return null;
+    this.virginMind.state="INTEGRATED_INFORMATION";
+    this.virginMind.integration=this.virginMind.evokedPotential;
+    this.virginMind.birth={artifact:"VALIDATED",at:new Date().toISOString()};
+    this.worldThree.validatedArtifact=this.virginMind.birth;
+    this.worldOne.provenance.push(this.virginMind.birth);
+    return this.virginMind.birth;
+  }
+};
+window.D3M13N_BRIDGE=D3M13N_BRIDGE;
 
 const clock=new THREE.Clock();
 function animate(){
