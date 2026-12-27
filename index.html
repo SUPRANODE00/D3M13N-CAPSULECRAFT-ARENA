@@ -193,7 +193,7 @@ const donutTex=new THREE.CanvasTexture(donutCanvas);
 donutTex.encoding=THREE.sRGBEncoding;
 donutTex.wrapS=THREE.RepeatWrapping; donutTex.anisotropy=8;
 const donutGroup=new THREE.Group();
-donutGroup.position.y=14.5; donutGroup.scale.set(1.45,1,1);
+donutGroup.position.y=14.5; donutGroup.scale.set(1,1,1);
 scene.add(donutGroup);
 const donutBand=new THREE.Mesh(
   new THREE.CylinderGeometry(5.6,5.6,2.5,128,1,true),
@@ -271,7 +271,7 @@ function animate(){
   zBeam.material.opacity=0.5+pulse*0.45;
   donutTex.offset.x=(t*0.02)%1;
   donutInnerTex.offset.x=(-t*0.02)%1;
-  donutGroup.scale.set(1.45*k,k,k);
+  donutGroup.scale.set(k,1,k);
   controls.update();
   renderer.render(scene,camera);
 }
