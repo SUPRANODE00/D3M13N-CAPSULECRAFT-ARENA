@@ -39,6 +39,7 @@
   <div id="stats">Beat 0 · Bar 0 · 140 BPM · CRIMSON RITE · external_actions_enabled=false</div>
 </div>
 <div id="attr">by ERIK IVAN RIVERA AKA "S𖤐S"<br>DBA "D3M13N 𖤐 CAPSULECRAFT"<br>Drag orbit · Scroll zoom · Space pyro · L launch · C collapse</div>
+<div id="joy" style="position:fixed;left:18px;bottom:118px;width:104px;height:104px;border:1px solid rgba(53,232,255,.6);border-radius:50%;z-index:21;background:rgba(2,10,16,.35);touch-action:none"><div id="joy-knob" style="position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(224,32,47,.75);box-shadow:0 0 16px #e0202f"></div></div>
 <div id="dock">
   <div id="now">𖤐 Suicide Silence — NVRFXLD</div>
   <button id="btn-prev">◀◀</button><button id="btn-next">▶▶</button>
@@ -55,10 +56,15 @@
   <button id="btn-zbeam">Toggle Z-Axis Beam</button>
   <button id="btn-ringpulse" class="active">Ring Pulse: ON</button>
   <button id="btn-cam">Reset Camera</button>
+  <button id="btn-host">𖤐 Host Quadrant Live</button>
+  <input id="room-code" placeholder="ROOM CODE" maxlength="8" style="width:96px;background:rgba(2,10,16,.9);border:1px solid #35e8ff;color:#bffcff;padding:9px;border-radius:3px;font:inherit;text-transform:uppercase">
+  <button id="btn-join">Join Live</button>
+  <span id="live-status" style="padding:9px 11px;border:1px solid #35e8ff;color:#bffcff;background:rgba(2,10,16,.85)">ALife quadrant: solo + NPCs · WASD walk</span>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 "use strict";
 /* D3M13N 𖤐 CAPSULECRAFT // Stadium Ring Matrix v2 — rev 2.7
@@ -695,6 +701,263 @@ addEventListener("resize",()=>{
   renderer.setSize(innerWidth,innerHeight);
 });
 
+
+/* ============================================================
+   ALIFE HUMANS + LIVE QUADRANT (peer-to-peer, user-initiated)
+   Walkable humanoid models share the plate quadrant together.
+   NPC ALife humans wander always; real people join via PeerJS
+   public broker ONLY when Host/Join is tapped. No Erik server.
+   ============================================================ */
+function nameSprite(text,color){
+  const c=document.createElement("canvas");c.width=256;c.height=56;
+  const g=c.getContext("2d");g.font="bold 26px monospace";g.textAlign="center";
+  g.shadowColor=color;g.shadowBlur=10;g.fillStyle=color;g.fillText(text,128,36);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),
+    transparent:true,depthWrite:false}));
+  sp.scale.set(2.6,0.57,1);sp.position.y=2.55;return sp;
+}
+function makeHuman(name,palette){
+  const g=new THREE.Group();
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,metalness:0.35,roughness:0.5,
+    emissive:c,emissiveIntensity:0.14});
+  const skin=mat(palette.skin), cloth=mat(palette.cloth), accent=mat(palette.accent);
+  const hips=new THREE.Group();hips.position.y=1.02;g.add(hips);
+  const pelvis=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.28,0.28),cloth);
+  pelvis.castShadow=true;hips.add(pelvis);
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.32,0.72,14),cloth);
+  torso.position.y=0.5;torso.castShadow=true;hips.add(torso);
+  const chestRing=new THREE.Mesh(new THREE.TorusGeometry(0.27,0.035,8,28),accent);
+  chestRing.rotation.x=Math.PI/2;chestRing.position.y=0.72;hips.add(chestRing);
+  const headG=new THREE.Group();headG.position.y=1.08;hips.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.24,22,16),skin);
+  head.castShadow=true;headG.add(head);
+  const visor=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.09,0.06),accent);
+  visor.position.set(0,0.03,0.21);headG.add(visor);
+  const crown=new THREE.Mesh(new THREE.TorusGeometry(0.25,0.03,8,28),accent);
+  crown.rotation.x=Math.PI/2.4;crown.position.y=0.16;headG.add(crown);
+  function limb(x,y,len,r,m){
+    const pivot=new THREE.Group();pivot.position.set(x,y,0);
+    const seg=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.82,len,10),m);
+    seg.position.y=-len/2;seg.castShadow=true;pivot.add(seg);return pivot;
+  }
+  const armL=limb(-0.36,0.78,0.72,0.085,skin), armR=limb(0.36,0.78,0.72,0.085,skin);
+  const legL=limb(-0.16,-0.08,0.94,0.11,cloth), legR=limb(0.16,-0.08,0.94,0.11,cloth);
+  hips.add(armL,armR,legL,legR);
+  g.add(nameSprite(name,palette.label));
+  scene.add(g);
+  return {group:g,hips,headG,armL,armR,legL,legR,phase:Math.random()*6.28,speed:0,name};
+}
+function animateHuman(h,dt,speed){
+  h.speed=speed;
+  h.phase+=dt*(2.2+speed*2.6);
+  const swing=Math.min(1,speed/3)*0.72, s=Math.sin(h.phase)*swing;
+  h.legL.rotation.x=s; h.legR.rotation.x=-s;
+  h.armL.rotation.x=-s*0.85; h.armR.rotation.x=s*0.85;
+  h.hips.position.y=1.02+Math.abs(Math.sin(h.phase))*0.07*Math.min(1,speed/3)
+    +Math.sin(performance.now()*0.0016+h.phase)*0.012;
+  h.hips.rotation.y=Math.sin(h.phase)*0.08*Math.min(1,speed/3);
+  h.headG.rotation.y=Math.sin(performance.now()*0.00045+h.phase)*0.35;
+}
+const PALETTES=[
+ {skin:0xd8b49a,cloth:0x14141c,accent:0xe0202f,label:"#ff8a96"},
+ {skin:0x8a5a3c,cloth:0xf0ece2,accent:0x35e8ff,label:"#bffcff"},
+ {skin:0xe8c8a8,cloth:0x2a0a18,accent:0x9d00ff,label:"#d9a8ff"},
+ {skin:0x6b4230,cloth:0x101820,accent:0xffd24a,label:"#ffe9a8"},
+ {skin:0xc89878,cloth:0xe8e4da,accent:0xe0202f,label:"#ffffff"}
+];
+/* quadrant marker: NE quadrant of the plate is the shared live quadrant */
+(function(){
+  const q=new THREE.Mesh(new THREE.PlaneGeometry(17.6,17.6),
+    new THREE.MeshBasicMaterial({color:0xe0202f,transparent:true,opacity:0.07,depthWrite:false}));
+  q.rotation.x=-Math.PI/2;q.position.set(8.9,0.05,-8.9);scene.add(q);
+  const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0.1,0.09,-17.7),new THREE.Vector3(17.7,0.09,-17.7),
+    new THREE.Vector3(17.7,0.09,-0.1),new THREE.Vector3(0.1,0.09,-0.1)]),
+    new THREE.LineBasicMaterial({color:0xff2a3c,transparent:true,opacity:0.9}));
+  scene.add(edge);
+})();
+/* local player — Erik's avatar */
+const player=makeHuman("ERIK 𖤐 S𖤐S",PALETTES[0]);
+player.group.position.set(8,0,-8);
+const playerState={vel:new THREE.Vector3(),heading:Math.PI,speed:0};
+const keys={};
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
+/* touch joystick */
+const joyVec={x:0,y:0};let joyId=null;
+const joyEl=document.getElementById("joy"),knob=document.getElementById("joy-knob");
+function joyMove(e){
+  const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/42,dy=(e.clientY-cy)/42;
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
+  joyVec.x=dx;joyVec.y=dy;
+  knob.style.left=(32+dx*30)+"px";knob.style.top=(32+dy*30)+"px";
+}
+joyEl.addEventListener("pointerdown",e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);joyMove(e);});
+joyEl.addEventListener("pointermove",e=>{if(e.pointerId===joyId)joyMove(e);});
+const joyEnd=()=>{joyId=null;joyVec.x=joyVec.y=0;knob.style.left="32px";knob.style.top="32px";};
+joyEl.addEventListener("pointerup",joyEnd);joyEl.addEventListener("pointercancel",joyEnd);
+function stepPlayer(dt){
+  let ix=(keys["d"]?1:0)-(keys["a"]?1:0)+joyVec.x;
+  let iz=(keys["s"]?1:0)-(keys["w"]?1:0)+joyVec.y;
+  const m=Math.hypot(ix,iz);
+  const run=(keys["shift"]?1.9:1);
+  if(m>0.08){
+    ix/=Math.max(1,m);iz/=Math.max(1,m);
+    const camA=Math.atan2(camera.position.x-player.group.position.x,
+                          camera.position.z-player.group.position.z);
+    const moveA=Math.atan2(ix,iz)+camA;
+    const speed=3.4*run*Math.min(1,m+0.25);
+    player.group.position.x+=Math.sin(moveA)*speed*dt;
+    player.group.position.z+=Math.cos(moveA)*speed*dt;
+    playerState.heading=moveA;playerState.speed=speed;
+  }else playerState.speed*=Math.max(0,1-dt*8);
+  player.group.position.x=THREE.MathUtils.clamp(player.group.position.x,-16.8,16.8);
+  player.group.position.z=THREE.MathUtils.clamp(player.group.position.z,-16.8,16.8);
+  let d=playerState.heading-player.group.rotation.y;
+  while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+  player.group.rotation.y+=d*Math.min(1,dt*10);
+  animateHuman(player,dt,playerState.speed);
+}
+/* NPC ALife humans wandering the quadrant */
+const npcs=[];
+for(let i=0;i<12;i++){
+  const h=makeHuman("ALIFE-"+String(i+1).padStart(2,"0"),PALETTES[i%PALETTES.length]);
+  h.group.position.set(2+Math.random()*14,0,-16+Math.random()*14);
+  npcs.push({h,target:new THREE.Vector3(),wait:Math.random()*3,
+    speed:1.1+Math.random()*1.2});
+  npcs[i].target.copy(h.group.position);
+}
+function stepNPCs(dt,t){
+  npcs.forEach((n,i)=>{
+    const p=n.h.group.position, to=n.target.clone().sub(p);to.y=0;
+    const dist=to.length();let speed=0;
+    if(n.wait>0){n.wait-=dt;}
+    else if(dist<0.5){
+      n.wait=1+Math.random()*4;
+      n.target.set(1+Math.random()*15.5,0,-16.5+Math.random()*15.5);
+    }else{
+      to.normalize();
+      /* gentle separation so they share space without stacking */
+      npcs.forEach((o,j)=>{if(i!==j){const d=p.distanceTo(o.h.group.position);
+        if(d<1.1&&d>0.001)to.add(p.clone().sub(o.h.group.position).setY(0)
+          .normalize().multiplyScalar((1.1-d)*1.4));}});
+      to.normalize();speed=n.speed;
+      p.addScaledVector(to,speed*dt);
+      const want=Math.atan2(to.x,to.z);
+      let d=want-n.h.group.rotation.y;
+      while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+      n.h.group.rotation.y+=d*Math.min(1,dt*5);
+    }
+    p.x=THREE.MathUtils.clamp(p.x,-16.8,16.8);
+    p.z=THREE.MathUtils.clamp(p.z,-16.8,16.8);
+    animateHuman(n.h,dt,speed);
+  });
+}
+/* ---- LIVE online: PeerJS star topology, host relays ---- */
+const liveStatus=document.getElementById("live-status");
+let peer=null,isHost=false,roomCode="",myId="me-"+Math.random().toString(36).slice(2,8);
+const conns=new Map(), remotes=new Map();
+function setLive(txt){liveStatus.textContent=txt;}
+function ensureRemote(id,name,colorIdx){
+  if(remotes.has(id))return remotes.get(id);
+  const h=makeHuman(name||"GUEST",PALETTES[(colorIdx||1)%PALETTES.length]);
+  h.group.position.set(8,0,-8);
+  const r={h,target:new THREE.Vector3(8,0,-8),heading:0,speed:0,last:Date.now()};
+  remotes.set(id,r);updateLiveCount();return r;
+}
+function dropRemote(id){
+  const r=remotes.get(id);if(!r)return;
+  scene.remove(r.h.group);remotes.delete(id);updateLiveCount();
+}
+function updateLiveCount(){
+  if(peer)setLive(`LIVE quadrant ${roomCode} · ${remotes.size+1} human(s) online · share code/link`);
+}
+function myPacket(){
+  return {type:"pos",id:myId,name:"ERIK 𖤐 S𖤐S",color:0,
+    x:player.group.position.x,z:player.group.position.z,
+    ry:player.group.rotation.y,speed:playerState.speed};
+}
+function handleData(data,fromConn){
+  if(!data||data.id===myId)return;
+  if(data.type==="pos"){
+    const r=ensureRemote(data.id,data.name,data.color);
+    r.target.set(data.x,0,data.z);r.heading=data.ry;r.speed=data.speed;r.last=Date.now();
+    if(isHost)conns.forEach(c=>{if(c!==fromConn&&c.open)c.send(data);});
+  }else if(data.type==="bye"){dropRemote(data.id);
+    if(isHost)conns.forEach(c=>{if(c.open)c.send(data);});}
+}
+function wireConn(conn){
+  conns.set(conn.peer,conn);
+  conn.on("data",d=>handleData(d,conn));
+  conn.on("close",()=>{conns.delete(conn.peer);});
+  conn.on("error",()=>{});
+}
+function startPeer(id,onOpen){
+  if(typeof Peer==="undefined"){setLive("Live unavailable: PeerJS failed to load");return;}
+  peer=id?new Peer(id):new Peer();
+  peer.on("open",onOpen);
+  peer.on("connection",wireConn);
+  peer.on("error",err=>{
+    if(err.type==="unavailable-id")setLive("Room code taken — tap Join Live to enter it");
+    else setLive("Live error: "+err.type);
+  });
+}
+document.getElementById("btn-host").onclick=()=>{
+  if(peer)return;
+  roomCode=Math.random().toString(36).slice(2,7).toUpperCase();
+  isHost=true;
+  setLive("Hosting quadrant "+roomCode+" …");
+  startPeer("d3m13n-arena-"+roomCode.toLowerCase()+"-host",()=>{
+    document.getElementById("room-code").value=roomCode;
+    const link=location.origin+location.pathname+"?room="+roomCode;
+    setLive("LIVE host · code "+roomCode+" · link copied — share it");
+    if(navigator.clipboard)navigator.clipboard.writeText(link).catch(()=>{});
+    voice("[D3M13N] QUADRANT LIVE. CODE "+roomCode+". HUMANS MAY ENTER.");
+  });
+};
+document.getElementById("btn-join").onclick=()=>{
+  if(peer)return;
+  roomCode=(document.getElementById("room-code").value||"").trim().toUpperCase();
+  if(!roomCode){setLive("Enter a room code first");return;}
+  isHost=false;setLive("Joining quadrant "+roomCode+" …");
+  startPeer(null,()=>{
+    const conn=peer.connect("d3m13n-arena-"+roomCode.toLowerCase()+"-host",
+      {reliable:true});
+    wireConn(conn);
+    conn.on("open",()=>{conn.send(myPacket());updateLiveCount();
+      voice("[D3M13N] ENTERED LIVE QUADRANT "+roomCode+".");});
+    conn.on("error",()=>setLive("Could not reach host for "+roomCode));
+  });
+};
+/* invite link ?room=CODE auto-joins */
+(function(){
+  const q=new URLSearchParams(location.search).get("room");
+  if(q){document.getElementById("room-code").value=q.toUpperCase();
+    setTimeout(()=>document.getElementById("btn-join").click(),600);}
+})();
+let syncTimer=0;
+function stepLive(dt){
+  syncTimer-=dt;
+  if(peer&&syncTimer<=0){
+    syncTimer=0.1;
+    const pkt=myPacket();
+    conns.forEach(c=>{if(c.open)c.send(pkt);});
+  }
+  const now=Date.now();
+  remotes.forEach((r,id)=>{
+    r.h.group.position.lerp(r.target,Math.min(1,dt*9));
+    let d=r.heading-r.h.group.rotation.y;
+    while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+    r.h.group.rotation.y+=d*Math.min(1,dt*9);
+    animateHuman(r.h,dt,r.speed);
+    if(now-r.last>12000)dropRemote(id);
+  });
+}
+addEventListener("beforeunload",()=>{
+  if(peer)conns.forEach(c=>{if(c.open)c.send({type:"bye",id:myId});});
+});
+
 applyPreset(0); loadTrack(0);
 const clock=new THREE.Clock();
 function animate(){
@@ -717,6 +980,7 @@ function animate(){
   }
   crowdUniforms.uTime.value=t; crowdUniforms.uPulse.value=pulse;
   stepAgents(dt,t,pulse);
+  stepPlayer(dt); stepNPCs(dt,t); stepLive(dt);
   stepSerpent(t,pulse);
   luciferStar.rotation.z+=dt*0.25;
   luciferGlow.scale.setScalar(1+pulse*0.35);
