@@ -64,6 +64,9 @@
   <button id="btn-zbeam">Toggle Z-Axis Beam</button>
   <button id="btn-ringpulse" class="active">Ring Pulse: ON</button>
   <button id="btn-cam">Reset Camera</button>
+  <button id="btn-colab">Open in Colab</button>
+  <button id="btn-matlab">MATLAB Bridge</button>
+  <label style="background:rgba(18,2,12,.88);border:1px solid #ffd24a;color:#ffe9a8;padding:9px 11px;border-radius:3px;cursor:pointer">Import Bubble JSON<input id="bubble-file" type="file" accept=".json,application/json" style="display:none"></label>
   <button id="btn-realm" class="active">Competitive Realm: ON</button>
   <button id="btn-negative" class="active">Negative Union: ON</button>
   <button id="btn-host">𖤐 Host Quadrant Live</button>
@@ -954,6 +957,23 @@ function startPeer(id,onOpen){
     else setLive("Live error: "+err.type);
   });
 }
+document.getElementById("btn-colab").onclick=()=>window.open(
+  "https://colab.research.google.com/github/SUPRANODE00/D3M13N-CAPSULECRAFT-ARENA/blob/main/colab/D3M13N_Arena_Bubble_Server.ipynb","_blank","noopener");
+document.getElementById("btn-matlab").onclick=()=>window.open(
+  "https://github.com/SUPRANODE00/D3M13N-CAPSULECRAFT-ARENA/tree/main/matlab","_blank","noopener");
+document.getElementById("bubble-file").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(txt=>{
+    try{const b=JSON.parse(txt);
+      if(typeof b.rebellion==="number")REALM.rebellion=b.rebellion;
+      if(typeof b.ozone==="number")REALM.ozone=b.ozone;
+      if(typeof b.insight==="number"){REALM.insight=b.insight;REALM.insightTotal+=b.insight;}
+      voice("[D3M13N] BUBBLE STATUS IMPORTED FROM COLAB. REALM UPDATED.");
+      document.getElementById("realm-insight").textContent=
+        "✦ Bubble import — Rebellion "+REALM.rebellion+" · Ozone "+REALM.ozone+" · Insight "+REALM.insightTotal;
+    }catch(err){voice("[D3M13N] BUBBLE JSON UNREADABLE.");}
+  });
+};
 document.getElementById("btn-realm").onclick=e=>{REALM.on=!REALM.on;
   e.target.classList.toggle("active",REALM.on);
   e.target.textContent="Competitive Realm: "+(REALM.on?"ON":"OFF");};
